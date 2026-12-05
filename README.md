@@ -8,6 +8,10 @@ Abra o arquivo `index.html` em um navegador. Na página, escolha **Treino**, **J
 
 Em **Perfil**, é possível personalizar o nome e a imagem do dojo. Essas configurações ficam salvas no navegador usado e não são compartilhadas com outras pessoas.
 
+## Usar sem internet
+
+Na página publicada, abra **Perfil** e clique em **Baixar HTML**. Abra o arquivo baixado no dispositivo para usar o cronômetro e os placares sem conexão. O nome e a imagem configurados no site não são copiados para o arquivo; configure o Perfil novamente na cópia local.
+
 ## Publicar com GitHub Pages
 
 1. Abra **Settings → Pages** neste repositório.
