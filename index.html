@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Jiyuken Dojo Placar</title>
+<meta name="description" content="Cronômetro de treino e placares de Jiu-Jitsu e Karatê.">
+<link rel="icon" id="dojo-favicon" href="">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky-free header + one view at a time. Scoreboards are a 3-zone grid (fighter A | clock | fighter B); on phones the clock comes first, then the fighters stacked. */
+:root{
+  --bg:#0e0f12; --surface:#17181d; --surface2:#20222a; --line:#2d3039;
+  --fg:#f4f2ef; --muted:#a0a0aa; --accent:#dc0000; --accent-ink:#fff;
+  --ok:#2fb36b; --warn:#f0b429;
+  --display:'Oswald','Arial Narrow',Impact,sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);
+  padding-block:12px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px))}
+.app{max-width:1120px;margin:0 auto;display:grid;gap:18px}
+main,.view,.view>div{min-width:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;min-width:0;max-width:100%}
+.brand img{width:48px;height:48px;object-fit:cover;border-radius:50%;flex:none}
+.brand b{font:600 22px/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
+nav .profile-link{display:flex;align-items:center;gap:8px}
+nav .profile-link img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{padding:10px 14px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;border:1px solid transparent}
+nav a:hover{color:var(--fg)}
+nav a[aria-current=page]{color:var(--fg);background:var(--surface2);border-color:var(--line)}
+
+h1{font:600 clamp(30px,6vw,46px)/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase;margin:0;text-wrap:balance}
+h2{margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+
+/* buttons */
+.btn{min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-weight:600;cursor:pointer;touch-action:manipulation}
+.btn:hover{border-color:#464a57}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.big{min-height:60px;font:600 22px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.btn.armed{background:var(--warn);border-color:var(--warn);color:#111}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+
+/* home */
+.hero{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.hero img{width:min(220px,56vw);height:auto;aspect-ratio:1;object-fit:contain}
+.hero div{display:grid;gap:10px;min-width:0;flex:1 1 280px}
+.hero p{max-width:52ch;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.tile{display:grid;gap:8px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:16px;color:inherit;text-decoration:none;min-width:0}
+.tile:hover{border-color:var(--accent)}
+.tile small{font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.tile b{font:600 30px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase}
+.tile span{color:var(--muted)}
+.fine{font-size:13px;color:var(--muted)}
+
+/* steppers / chips / swatches */
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;background:var(--surface2);border:1px solid var(--line);border-radius:12px}
+.step span{color:var(--muted);font-size:13px;font-weight:600}
+.step output{font:600 26px var(--display);min-width:3.6ch;text-align:center;font-variant-numeric:tabular-nums}
+.step .btn{width:46px;min-height:46px;padding:0;font-size:22px}
+.step .grp{display:flex;align-items:center;gap:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:var(--c);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--fg)}
+label.l{display:block;margin-bottom:6px;color:var(--muted);font-size:13px;font-weight:600}
+input.nm{width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-size:18px;font-weight:600;margin-bottom:12px}
+
+/* setup (fight modes) */
+details.setup>summary{cursor:pointer;font:600 20px var(--display);letter-spacing:.06em;text-transform:uppercase;min-height:32px}
+.srow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;margin-top:14px}
+.tmrow{display:grid;gap:10px;margin-top:6px}
+.rules{margin-top:14px;color:var(--muted);font-size:14px}
+.rules summary{cursor:pointer;font-weight:600;color:var(--fg)}
+.rules ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+
+/* training run card */
+.run{display:grid;gap:14px;padding:0;overflow:hidden}
+.phase{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;font:600 22px var(--display);letter-spacing:.1em;text-transform:uppercase}
+.phase.prep{background:var(--warn);color:#111}
+.phase.work{background:var(--accent);color:#fff}
+.phase.rest{background:var(--ok);color:#06210f}
+.phase.done{background:var(--fg);color:var(--bg)}
+.time{font:700 clamp(76px,24vw,200px)/1 var(--display);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.time.low{color:var(--warn)}
+.bar{height:8px;margin:0 18px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--fg)}
+.meta{text-align:center;color:var(--muted)}
+.meta b{color:var(--fg);font-variant-numeric:tabular-nums}
+.ctrls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;padding:0 18px 18px}
+.ctrls .btn{min-width:0;padding-inline:8px;white-space:normal;overflow-wrap:anywhere}
+.ctrls .btn:first-child{grid-column:auto}
+
+/* scoreboards */
+.board{display:grid;gap:14px;grid-template-areas:"c" "a" "b"}
+.fa{grid-area:a}.fb{grid-area:b}.clockbox{grid-area:c}
+@media(min-width:860px){.board{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);grid-template-areas:"a c b";align-items:start}}
+.clockbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.clockbox{container-type:inline-size;align-content:center}
+.clockbox .time{font-size:clamp(48px,min(36cqw,34vh),400px)}
+.cbtns2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cbtns2 .btn{min-width:0;padding-inline:clamp(4px,1vw,12px);white-space:normal;overflow-wrap:anywhere}
+.result{border-radius:12px;padding:12px 14px;text-align:center;background:var(--fc,var(--surface2));color:var(--ft,var(--fg));box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+.result small{display:block;letter-spacing:.14em;text-transform:uppercase;font-weight:600;opacity:.8}
+.result b{display:block;font:600 28px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
+.fighter{background:var(--fc);color:var(--ft);border-radius:16px;padding:16px;display:grid;gap:12px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.14);min-width:0}
+.fighter h2{font:600 clamp(24px,5vw,34px)/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;overflow-wrap:anywhere}
+.score{font:700 clamp(90px,26vw,170px)/.9 var(--display);font-variant-numeric:tabular-nums;text-align:center}
+.tags{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tag{padding:6px 12px;border-radius:999px;font-weight:600;background:color-mix(in srgb,var(--ft) 14%,transparent);border:1px solid color-mix(in srgb,var(--ft) 40%,transparent)}
+.tag b{font:600 18px var(--display);margin-left:4px;font-variant-numeric:tabular-nums}
+.tag.on{background:var(--ft);color:var(--fc)}
+.fg{display:grid;gap:8px}
+.fg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fg.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fbtn{min-height:56px;padding:6px 8px;border-radius:12px;cursor:pointer;font-weight:600;background:color-mix(in srgb,var(--ft) 14%,transparent);color:var(--ft);border:2px solid color-mix(in srgb,var(--ft) 50%,transparent);display:grid;gap:2px;align-content:center;touch-action:manipulation}
+.fbtn:hover{background:color-mix(in srgb,var(--ft) 24%,transparent)}
+.fbtn:disabled{opacity:.35;cursor:not-allowed}
+.fbtn[aria-pressed=true]{background:var(--ft);color:var(--fc)}
+.fbtn em{font:600 26px/1 var(--display);font-style:normal}
+.fbtn small{font-size:11px;line-height:1.2;font-weight:500;opacity:.85}
+.hint{text-align:center;font-size:13px;min-height:1.4em;opacity:.9}
+.log{display:grid;gap:8px;margin-top:6px}
+.log h2{font:600 20px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.log li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.log li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c);border:1px solid rgba(255,255,255,.3)}
+.log .x{width:40px;min-height:40px;padding:0;border-radius:8px}
+
+/* ---- landscape, tablets, TV, far-viewing ---- */
+@media(orientation:landscape) and (min-width:560px){
+  .board{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);grid-template-areas:"a c b";align-items:stretch}
+  .time{font-size:min(22vw,38vh)}
+  .score{font-size:min(20vw,36vh)}
+}
+@media(min-width:1100px){
+  body{font-size:18px}
+  .btn{min-height:56px}.fbtn{min-height:68px}.fbtn small{font-size:13px}.fbtn em{font-size:32px}
+  .tag{font-size:18px}.tag b{font-size:24px}
+  .fighter h2{font-size:clamp(34px,4vw,60px)}
+  .app{max-width:none}
+}
+@media(min-width:1800px){body{font-size:22px}.fbtn small{font-size:16px}.fbtn em{font-size:40px}}
+@media(orientation:landscape) and (max-height:520px){
+  .fighter{padding:10px;gap:8px}.fbtn{min-height:46px}.fbtn small{font-size:10px}.hint{display:none}
+  .score{font-size:min(20vw,30vh)}.clockbox{padding:10px;gap:8px}
+}
+/* scoreboard mode: only the board, as large as the screen allows */
+body.tela .top,body.tela h1,body.tela .setup,body.tela .log,body.tela #v-treino h1{display:none}
+body.tela .app{max-width:none;gap:0}
+body.tela #t-run .time{font-size:min(30vw,48vh)}
+body.tela #v-treino .cfg,body.tela #t-presets{display:none}
+body.tela .board{min-height:calc(100dvh - 24px)}
+body.tela .score{font-size:min(30vw,38vh)}
+body.tela .clockbox .time{font-size:clamp(48px,min(38cqw,44vh),600px)}
+body.tela .fighter h2{font-size:clamp(30px,min(6vw,9vh),96px)}
+body.tela .tag{font-size:clamp(16px,2.4vh,26px)}
+body.tela .tag b{font-size:clamp(22px,3.4vh,36px)}
+body.tela .result b{font-size:clamp(30px,6vh,72px)}
+@media(orientation:portrait){body.tela .score{font-size:min(44vw,24vh)}}
+@media(prefers-reduced-motion:no-preference){.btn,.fbtn,.chip,.tile{transition:background .12s,border-color .12s,filter .12s}}
+@media(max-width:520px){
+  body{padding-block:8px 32px}
+  .app{gap:12px}
+  .top{align-items:flex-start}
+  .brand{gap:8px;flex:1 1 100%}
+  .brand img{width:40px;height:40px}
+  .brand b{font-size:clamp(17px,5vw,22px);overflow-wrap:anywhere}
+  nav{width:100%;gap:4px}
+  nav a{padding:8px 10px}
+  .card{padding:12px}
+  .hero{gap:14px}
+  .hero img{width:min(120px,32vw)}
+  .tiles{grid-template-columns:minmax(0,1fr)}
+  .phase{font-size:clamp(16px,5vw,22px);padding:10px 12px}
+  .ctrls{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:12px}
+  .ctrls .btn:first-child{grid-column:1/-1}
+  .clockbox{padding:12px}
+  .cbtns2{gap:5px}
+  .fighter{padding:12px}
+  .fg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fbtn{padding-inline:4px;overflow-wrap:anywhere}
+  .fbtn small{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="#home"><img id="dojo-brand" src="data:image/svg+xml;base64,CgoKPHN2ZyB2ZXJzaW9uPSIxLjEiCgkgaWQ9ImppeXVrZW5fZG9qb18wMDAwMDAyMTA5NDI3NTg3ODk4MzEwNDA3MDAwMDAxMDgzOTI5ODA3MDg5NDI5ODc4Nl8iCgkgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgeD0iMHB4IiB5PSIwcHgiIHZpZXdCb3g9IjAgMCAxMTMzLjkgMTEzMy45IgoJIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDExMzMuOSAxMTMzLjk7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPHN0eWxlIHR5cGU9InRleHQvY3NzIj4KCS5zdDB7ZmlsbDojREMwMDAwO30KCS5zdDF7ZmlsbDojRkZGRkZGO30KPC9zdHlsZT4KCgk8Zz4KCQk8ZyBpZD0iaml5dWtlbl9kb2pvIj4KCQkJPGNpcmNsZSBjbGFzcz0ic3QwIiBjeD0iNTY2LjkiIGN5PSI1NjYuOSIgcj0iNDI1LjIiLz4KCQkJPGc+CgkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTY2LjksMTcwQzM0Ny43LDE3MCwxNzAsMzQ3LjcsMTcwLDU2Ni45YzAsMjE5LjIsMTc3LjcsMzk3LDM5Ni45LDM5N3MzOTYuOS0xNzcuNywzOTYuOS0zOTcKCQkJCQlDOTYzLjksMzQ3LjcsNzg2LjIsMTcwLDU2Ni45LDE3MHogTTU2Ni45LDk0OC41Yy0yMTAuNywwLTM4MS42LTE3MC44LTM4MS42LTM4MS42czE3MC44LTM4MS42LDM4MS42LTM4MS42CgkJCQkJczM4MS42LDE3MC44LDM4MS42LDM4MS42Uzc3Ny43LDk0OC41LDU2Ni45LDk0OC41eiIvPgoJCQkJPGc+CgkJCQkJPGc+CgkJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik03NjMuOCw0OTIuOGM0Ny42LTE2LjUsNzYuOS0zOC45LDc2LjktNjMuN2MwLTEuNS0wLjEtMy0wLjMtNC41Yy0zLjgsNy41LTIzLjcsMjMuMS0zOCwyOS4xCgkJCQkJCQljLTIuMSwwLjktNS4yLDEuOS01LjIsMS45czYuMy0zLjksMTMuMy05YzkuOS03LjIsMjAuMi0xNi41LDI0LjEtMjJjNS4zLTcuNSw3LTE0LjUsNC45LTIxLjFjLTI3LjUsNDEuOC0xMzkuMSw3My0yNzIuNiw3MwoJCQkJCQkJcy0yNDUuMS0zMS4zLTI3Mi42LTczYy0yLDYuNi0wLjQsMTMuNiw0LjksMjEuMWMzLjksNS42LDE0LjIsMTQuOCwyNC4xLDIyYzcsNS4xLDEzLjMsOSwxMy4zLDlzLTMuMS0xLTUuMi0xLjkKCQkJCQkJCWMtMTQuNC02LTM0LjItMjEuNi0zOC0yOS4xYy0wLjIsMS41LTAuMywzLTAuMyw0LjVjMCwyNC44LDI5LjMsNDcuMiw3Ni45LDYzLjdsLTMuOSw3MS40Yy0yMy0wLjQtNDQuNy0wLjgtNjQuOC0xLjMKCQkJCQkJCWwyMS41LDIyLjhoMjQ0LjFIODExbDIxLjUtMjIuOGMtMjAuMSwwLjUtNDEuOCwwLjktNjQuOCwxLjNMNzYzLjgsNDkyLjh6IE01NDgsNTY1LjdjLTUzLjUtMC4xLTEwNC4zLTAuNC0xNTAuNy0xLjFsMy40LTYyLjcKCQkJCQkJCWM0MS40LDEwLjYsOTIuMSwxNy40LDE0Ny4zLDE4LjZWNTY1Ljd6IE01ODUuOSw1NjUuN3YtNDUuMWM1NS4yLTEuMywxMDUuOS04LDE0Ny4zLTE4LjZsMy40LDYyLjcKCQkJCQkJCUM2OTAuMiw1NjUuMyw2MzkuNCw1NjUuNyw1ODUuOSw1NjUuN3oiLz4KCQkJCQkJPGc+CgkJCQkJCQk8Y2lyY2xlIGNsYXNzPSJzdDEiIGN4PSI1NjYuOSIgY3k9IjM1NC40IiByPSIzNS41Ii8+CgkJCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTY2LjksMjQ5LjhjLTU3LjcsMC0xMDQuNSw0Ni44LTEwNC41LDEwNC41YzAsNTcuNyw0Ni44LDEwNC42LDEwNC41LDEwNC42CgkJCQkJCQkJYzU3LjcsMCwxMDQuNS00Ni44LDEwNC41LTEwNC42QzY3MS41LDI5Ni42LDYyNC43LDI0OS44LDU2Ni45LDI0OS44eiBNNTY2LjksNDIzLjdjLTM4LjMsMC02OS4zLTMxLTY5LjMtNjkuMwoJCQkJCQkJCWMwLTM4LjMsMzEtNjkuMyw2OS4zLTY5LjNzNjkuMywzMSw2OS4zLDY5LjNDNjM2LjIsMzkyLjYsNjA1LjIsNDIzLjcsNTY2LjksNDIzLjd6Ii8+CgkJCQkJCTwvZz4KCQkJCQk8L2c+CgkJCQkJPGc+CgkJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik00MjIuMSw2ODUuOXYyMi42Yy0xMC4zLDEuMi0yMS42LDEuOS0zMy41LDEuOWMtMjcuMiwwLTUxLjUtMy41LTY3LjQtOS4xdjEwOC44aDEwOQoJCQkJCQkJYzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjJWNjgzTDQyMi4xLDY4NS45eiBNNDIyLjEsNzg4aC03MnYtNTcuN2MxNC44LDMuMiw0MS41LDMuMyw3Mi0wLjFWNzg4eiIvPgoJCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNjc2LjMsNjkwLjZjMCwwLDAsODMuMywwLDgzLjNjMCwxMy41LTIuNiwyNy4zLTguNCwzOS41Yy01LjksMTIuNi0xNywyMS45LTMwLjMsMjUuOQoJCQkJCQkJYy0xMi44LDMuOC0yNi4xLDQuOC0zOS42LDQuOGMwLDAtMjc2LjgtMy0yNzYuOC0zdi0xOC40aDI2MC4xYzE1LjUsMCwyOS44LTIuMyw0MS4xLTYuMWM1LTEuNyw5LjUtNC44LDEyLjgtOQoJCQkJCQkJYzcuNi05LjUsMTIuMy0yMi45LDEyLjMtMzcuNnYtNTMuNkg2MDVjLTUuMSwwLTkuMi00LjEtOS4yLTkuMnYtNi4yaDUxLjZ2LTcuNkw2NzYuMyw2OTAuNnoiLz4KCQkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTc2Mi41LDcwMS4zdi0xMi44bC0yNi40LDIuOHYxMGgtNDcuOFY3OTFjMCwxMC42LDguNiwxOS4yLDE5LjIsMTkuMmg4NC40YzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjIKCQkJCQkJCXYtODkuN0g3NjIuNXogTTc4Mi4yLDc5MC42aC02NXYtNjkuN2g2NVY3OTAuNnoiLz4KCQkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTUzNS45LDcwMS4zdi0xMi44bC0yNi40LDIuOHYxMGgtNDcuOFY3OTFjMCwxMC42LDguNiwxOS4yLDE5LjIsMTkuMmg4NC40YzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjIKCQkJCQkJCXYtODkuN0g1MzUuOXogTTU1NS42LDc5MC42aC02NXYtNjkuN2g2NVY3OTAuNnoiLz4KCQkJCQk8L2c+CgkJCQk8L2c+CgkJCQk8Zz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNDEwLjksNjE1Ljd2MjkuNmMwLDguMS0zLjYsMTQtMTAuNywxNy43Yy02LDMuMS0xMy44LDQuNy0yMy43LDQuN2MtNS40LDAtMTAuOS0wLjUtMTYuNS0xLjRsMC43LTguNQoJCQkJCQljMi40LDAuMiw0LjksMC40LDcuNSwwLjRjOCwwLDE0LjUtMC45LDE5LjYtMi44YzYuNy0yLjQsMTAuMS02LjMsMTAuMS0xMS42bDAuNC0yMC45aC0xNC45Yy0xLjktMC4yLTMuNy0wLjUtNS42LTAuNwoJCQkJCQljLTEuOS0wLjctMi44LTIuMi0yLjgtNC41di0yLjFMNDEwLjksNjE1Ljd6Ii8+CgkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTQzMS4yLDYxNi4zdjQ4LjJoLTEzdi00OC4ySDQzMS4yeiIvPgoJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik01MDIsNjE2djI5LjJjMCw4LjEtMy42LDE0LTEwLjksMTcuN2MtNS45LDMuMS0xMy44LDQuNy0yMy43LDQuN2MtNS40LDAtMTAuOS0wLjUtMTYuNC0xLjRsMC42LTguNQoJCQkJCQljMy44LDAuMiw3LjMsMC40LDEwLjcsMC40YzE3LjYsMCwyNi40LTQuMywyNi40LTEyLjlsLTM4LjYtMC40Yy0yLjIsMC00LjItMC44LTYuMi0yLjNjLTIuMy0xLjctMy40LTMuOS0zLjQtNi44di0yMC4yCgkJCQkJCWwxMy4zLTAuMXYxOS4yaDM0Ljl2LTE4LjhMNTAyLDYxNnoiLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTczLjMsNjE2LjN2NDMuMWMtOS43LDYuMy0xOC43LDkuNC0yNi45LDkuNGMtOS45LDAtMTkuNC0yLjktMjguNC04Ljd2LTM2LjhjLTEuOC0wLjItMy42LTAuNS01LjUtMC43CgkJCQkJCWMtMS44LTAuNy0yLjctMi4zLTIuNy00LjZ2LTIuMmwyMS41LTAuMXYzOC4yYzIsMSw0LDIuMSw1LjksM2MzLjIsMS40LDYuMywyLjIsOS4xLDIuMmM0LjYsMCw5LjMtMS44LDEzLjktNS4zdi0zNy40SDU3My4zeiIKCQkJCQkJLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNjM4LjIsNjYzLjZjLTEuOSwwLjMtNCwwLjUtNi4yLDAuNWMtOC41LDAtMTUuNi0xLjgtMjEuNi01LjRjLTcuMy00LjctMTAuOS0xMS41LTEwLjgtMjAuNUg1OTR2MjYuMwoJCQkJCQloLTEzLjN2LTQ4LjNINTk0djEyaDMwLjl2LTEyaDEzLjN2MTIuOWMwLjEsMi43LTEsNS0zLjMsNi44Yy0xLjksMS41LTQsMi4zLTYuMywyLjNoLTE1LjhjMCw1LjgsMi42LDEwLjMsNy45LDEzLjQKCQkJCQkJYzQuMSwyLjYsOC45LDMuOSwxNC4yLDMuOWMxLDAsMS44LDAsMi41LDBMNjM4LjIsNjYzLjZ6Ii8+CgkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTY5OC4zLDYzNC44YzAsMi44LTEuMSw1LjEtMy40LDYuOWMtMS45LDEuNC00LDIuMi02LjEsMi4ySDY1OHYxMS44aDM5LjRsLTIuNyw4LjhoLTQwLjQKCQkJCQkJYy0yLjIsMC00LjItMC43LTYuMi0yLjJjLTIuMy0xLjYtMy40LTMuOC0zLjQtNi42di0zOS40aDQwLjd2LTQuOGwxMi0xLjJWNjI1SDY1OHY4LjhoNDAuM1Y2MzQuOHoiLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNzczLjksNjcxLjdjLTIuOSwwLjYtNS41LDAuOC03LjcsMC44Yy02LjMsMC0xMi4zLTIuNS0xOC4xLTcuNmMtNi41LTUuNy0xNC4zLTE1LjktMjMuNS0zMC43VjY2NAoJCQkJCQlsLTEzLjMsMS4ydi00MS45Yy0xLjktMC4yLTMuNy0wLjUtNS42LTAuN2MtMS45LTAuNy0yLjgtMi4zLTIuOC00LjZ2LTIuMmgyMi45YzguOSwxNi4zLDE5LjIsMzEuMiwzMC44LDQ0Ljl2LTQ0LjloMTJ2NDkuMQoJCQkJCQljMS4xLDAuMiwxLjgsMC4zLDIuMSwwLjJjMS4zLTAuNCwyLjEtMC42LDIuNS0wLjdMNzczLjksNjcxLjd6Ii8+CgkJCQk8L2c+CgkJCTwvZz4KCQk8L2c+Cgk8L2c+CgoKPC9zdmc+Cg==" alt="Jiyuken Dojo"><b>Jiyuken Dojo</b></a>
+    <nav aria-label="Seções">
+      <a href="#home" data-nav="home">Início</a>
+      <a href="#treino" data-nav="treino">Treino</a>
+      <a href="#jiujitsu" data-nav="jiujitsu">Jiu-Jitsu</a>
+      <a href="#karate" data-nav="karate">Karatê</a>
+      <a class="profile-link" href="#perfil" data-nav="perfil"><img id="dojo-avatar" alt="">Perfil</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="view" id="v-home" hidden>
+      <div class="hero card">
+        <img id="dojo-hero" src="data:image/svg+xml;base64,CgoKPHN2ZyB2ZXJzaW9uPSIxLjEiCgkgaWQ9ImppeXVrZW5fZG9qb18wMDAwMDAyMTA5NDI3NTg3ODk4MzEwNDA3MDAwMDAxMDgzOTI5ODA3MDg5NDI5ODc4Nl8iCgkgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgeD0iMHB4IiB5PSIwcHgiIHZpZXdCb3g9IjAgMCAxMTMzLjkgMTEzMy45IgoJIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDExMzMuOSAxMTMzLjk7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPHN0eWxlIHR5cGU9InRleHQvY3NzIj4KCS5zdDB7ZmlsbDojREMwMDAwO30KCS5zdDF7ZmlsbDojRkZGRkZGO30KPC9zdHlsZT4KCgk8Zz4KCQk8ZyBpZD0iaml5dWtlbl9kb2pvIj4KCQkJPGNpcmNsZSBjbGFzcz0ic3QwIiBjeD0iNTY2LjkiIGN5PSI1NjYuOSIgcj0iNDI1LjIiLz4KCQkJPGc+CgkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTY2LjksMTcwQzM0Ny43LDE3MCwxNzAsMzQ3LjcsMTcwLDU2Ni45YzAsMjE5LjIsMTc3LjcsMzk3LDM5Ni45LDM5N3MzOTYuOS0xNzcuNywzOTYuOS0zOTcKCQkJCQlDOTYzLjksMzQ3LjcsNzg2LjIsMTcwLDU2Ni45LDE3MHogTTU2Ni45LDk0OC41Yy0yMTAuNywwLTM4MS42LTE3MC44LTM4MS42LTM4MS42czE3MC44LTM4MS42LDM4MS42LTM4MS42CgkJCQkJczM4MS42LDE3MC44LDM4MS42LDM4MS42Uzc3Ny43LDk0OC41LDU2Ni45LDk0OC41eiIvPgoJCQkJPGc+CgkJCQkJPGc+CgkJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik03NjMuOCw0OTIuOGM0Ny42LTE2LjUsNzYuOS0zOC45LDc2LjktNjMuN2MwLTEuNS0wLjEtMy0wLjMtNC41Yy0zLjgsNy41LTIzLjcsMjMuMS0zOCwyOS4xCgkJCQkJCQljLTIuMSwwLjktNS4yLDEuOS01LjIsMS45czYuMy0zLjksMTMuMy05YzkuOS03LjIsMjAuMi0xNi41LDI0LjEtMjJjNS4zLTcuNSw3LTE0LjUsNC45LTIxLjFjLTI3LjUsNDEuOC0xMzkuMSw3My0yNzIuNiw3MwoJCQkJCQkJcy0yNDUuMS0zMS4zLTI3Mi42LTczYy0yLDYuNi0wLjQsMTMuNiw0LjksMjEuMWMzLjksNS42LDE0LjIsMTQuOCwyNC4xLDIyYzcsNS4xLDEzLjMsOSwxMy4zLDlzLTMuMS0xLTUuMi0xLjkKCQkJCQkJCWMtMTQuNC02LTM0LjItMjEuNi0zOC0yOS4xYy0wLjIsMS41LTAuMywzLTAuMyw0LjVjMCwyNC44LDI5LjMsNDcuMiw3Ni45LDYzLjdsLTMuOSw3MS40Yy0yMy0wLjQtNDQuNy0wLjgtNjQuOC0xLjMKCQkJCQkJCWwyMS41LDIyLjhoMjQ0LjFIODExbDIxLjUtMjIuOGMtMjAuMSwwLjUtNDEuOCwwLjktNjQuOCwxLjNMNzYzLjgsNDkyLjh6IE01NDgsNTY1LjdjLTUzLjUtMC4xLTEwNC4zLTAuNC0xNTAuNy0xLjFsMy40LTYyLjcKCQkJCQkJCWM0MS40LDEwLjYsOTIuMSwxNy40LDE0Ny4zLDE4LjZWNTY1Ljd6IE01ODUuOSw1NjUuN3YtNDUuMWM1NS4yLTEuMywxMDUuOS04LDE0Ny4zLTE4LjZsMy40LDYyLjcKCQkJCQkJCUM2OTAuMiw1NjUuMyw2MzkuNCw1NjUuNyw1ODUuOSw1NjUuN3oiLz4KCQkJCQkJPGc+CgkJCQkJCQk8Y2lyY2xlIGNsYXNzPSJzdDEiIGN4PSI1NjYuOSIgY3k9IjM1NC40IiByPSIzNS41Ii8+CgkJCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTY2LjksMjQ5LjhjLTU3LjcsMC0xMDQuNSw0Ni44LTEwNC41LDEwNC41YzAsNTcuNyw0Ni44LDEwNC42LDEwNC41LDEwNC42CgkJCQkJCQkJYzU3LjcsMCwxMDQuNS00Ni44LDEwNC41LTEwNC42QzY3MS41LDI5Ni42LDYyNC43LDI0OS44LDU2Ni45LDI0OS44eiBNNTY2LjksNDIzLjdjLTM4LjMsMC02OS4zLTMxLTY5LjMtNjkuMwoJCQkJCQkJCWMwLTM4LjMsMzEtNjkuMyw2OS4zLTY5LjNzNjkuMywzMSw2OS4zLDY5LjNDNjM2LjIsMzkyLjYsNjA1LjIsNDIzLjcsNTY2LjksNDIzLjd6Ii8+CgkJCQkJCTwvZz4KCQkJCQk8L2c+CgkJCQkJPGc+CgkJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik00MjIuMSw2ODUuOXYyMi42Yy0xMC4zLDEuMi0yMS42LDEuOS0zMy41LDEuOWMtMjcuMiwwLTUxLjUtMy41LTY3LjQtOS4xdjEwOC44aDEwOQoJCQkJCQkJYzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjJWNjgzTDQyMi4xLDY4NS45eiBNNDIyLjEsNzg4aC03MnYtNTcuN2MxNC44LDMuMiw0MS41LDMuMyw3Mi0wLjFWNzg4eiIvPgoJCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNjc2LjMsNjkwLjZjMCwwLDAsODMuMywwLDgzLjNjMCwxMy41LTIuNiwyNy4zLTguNCwzOS41Yy01LjksMTIuNi0xNywyMS45LTMwLjMsMjUuOQoJCQkJCQkJYy0xMi44LDMuOC0yNi4xLDQuOC0zOS42LDQuOGMwLDAtMjc2LjgtMy0yNzYuOC0zdi0xOC40aDI2MC4xYzE1LjUsMCwyOS44LTIuMyw0MS4xLTYuMWM1LTEuNyw5LjUtNC44LDEyLjgtOQoJCQkJCQkJYzcuNi05LjUsMTIuMy0yMi45LDEyLjMtMzcuNnYtNTMuNkg2MDVjLTUuMSwwLTkuMi00LjEtOS4yLTkuMnYtNi4yaDUxLjZ2LTcuNkw2NzYuMyw2OTAuNnoiLz4KCQkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTc2Mi41LDcwMS4zdi0xMi44bC0yNi40LDIuOHYxMGgtNDcuOFY3OTFjMCwxMC42LDguNiwxOS4yLDE5LjIsMTkuMmg4NC40YzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjIKCQkJCQkJCXYtODkuN0g3NjIuNXogTTc4Mi4yLDc5MC42aC02NXYtNjkuN2g2NVY3OTAuNnoiLz4KCQkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTUzNS45LDcwMS4zdi0xMi44bC0yNi40LDIuOHYxMGgtNDcuOFY3OTFjMCwxMC42LDguNiwxOS4yLDE5LjIsMTkuMmg4NC40YzEwLjYsMCwxOS4yLTguNiwxOS4yLTE5LjIKCQkJCQkJCXYtODkuN0g1MzUuOXogTTU1NS42LDc5MC42aC02NXYtNjkuN2g2NVY3OTAuNnoiLz4KCQkJCQk8L2c+CgkJCQk8L2c+CgkJCQk8Zz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNDEwLjksNjE1Ljd2MjkuNmMwLDguMS0zLjYsMTQtMTAuNywxNy43Yy02LDMuMS0xMy44LDQuNy0yMy43LDQuN2MtNS40LDAtMTAuOS0wLjUtMTYuNS0xLjRsMC43LTguNQoJCQkJCQljMi40LDAuMiw0LjksMC40LDcuNSwwLjRjOCwwLDE0LjUtMC45LDE5LjYtMi44YzYuNy0yLjQsMTAuMS02LjMsMTAuMS0xMS42bDAuNC0yMC45aC0xNC45Yy0xLjktMC4yLTMuNy0wLjUtNS42LTAuNwoJCQkJCQljLTEuOS0wLjctMi44LTIuMi0yLjgtNC41di0yLjFMNDEwLjksNjE1Ljd6Ii8+CgkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTQzMS4yLDYxNi4zdjQ4LjJoLTEzdi00OC4ySDQzMS4yeiIvPgoJCQkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik01MDIsNjE2djI5LjJjMCw4LjEtMy42LDE0LTEwLjksMTcuN2MtNS45LDMuMS0xMy44LDQuNy0yMy43LDQuN2MtNS40LDAtMTAuOS0wLjUtMTYuNC0xLjRsMC42LTguNQoJCQkJCQljMy44LDAuMiw3LjMsMC40LDEwLjcsMC40YzE3LjYsMCwyNi40LTQuMywyNi40LTEyLjlsLTM4LjYtMC40Yy0yLjIsMC00LjItMC44LTYuMi0yLjNjLTIuMy0xLjctMy40LTMuOS0zLjQtNi44di0yMC4yCgkJCQkJCWwxMy4zLTAuMXYxOS4yaDM0Ljl2LTE4LjhMNTAyLDYxNnoiLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNTczLjMsNjE2LjN2NDMuMWMtOS43LDYuMy0xOC43LDkuNC0yNi45LDkuNGMtOS45LDAtMTkuNC0yLjktMjguNC04Ljd2LTM2LjhjLTEuOC0wLjItMy42LTAuNS01LjUtMC43CgkJCQkJCWMtMS44LTAuNy0yLjctMi4zLTIuNy00LjZ2LTIuMmwyMS41LTAuMXYzOC4yYzIsMSw0LDIuMSw1LjksM2MzLjIsMS40LDYuMywyLjIsOS4xLDIuMmM0LjYsMCw5LjMtMS44LDEzLjktNS4zdi0zNy40SDU3My4zeiIKCQkJCQkJLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNjM4LjIsNjYzLjZjLTEuOSwwLjMtNCwwLjUtNi4yLDAuNWMtOC41LDAtMTUuNi0xLjgtMjEuNi01LjRjLTcuMy00LjctMTAuOS0xMS41LTEwLjgtMjAuNUg1OTR2MjYuMwoJCQkJCQloLTEzLjN2LTQ4LjNINTk0djEyaDMwLjl2LTEyaDEzLjN2MTIuOWMwLjEsMi43LTEsNS0zLjMsNi44Yy0xLjksMS41LTQsMi4zLTYuMywyLjNoLTE1LjhjMCw1LjgsMi42LDEwLjMsNy45LDEzLjQKCQkJCQkJYzQuMSwyLjYsOC45LDMuOSwxNC4yLDMuOWMxLDAsMS44LDAsMi41LDBMNjM4LjIsNjYzLjZ6Ii8+CgkJCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTY5OC4zLDYzNC44YzAsMi44LTEuMSw1LjEtMy40LDYuOWMtMS45LDEuNC00LDIuMi02LjEsMi4ySDY1OHYxMS44aDM5LjRsLTIuNyw4LjhoLTQwLjQKCQkJCQkJYy0yLjIsMC00LjItMC43LTYuMi0yLjJjLTIuMy0xLjYtMy40LTMuOC0zLjQtNi42di0zOS40aDQwLjd2LTQuOGwxMi0xLjJWNjI1SDY1OHY4LjhoNDAuM1Y2MzQuOHoiLz4KCQkJCQk8cGF0aCBjbGFzcz0ic3QxIiBkPSJNNzczLjksNjcxLjdjLTIuOSwwLjYtNS41LDAuOC03LjcsMC44Yy02LjMsMC0xMi4zLTIuNS0xOC4xLTcuNmMtNi41LTUuNy0xNC4zLTE1LjktMjMuNS0zMC43VjY2NAoJCQkJCQlsLTEzLjMsMS4ydi00MS45Yy0xLjktMC4yLTMuNy0wLjUtNS42LTAuN2MtMS45LTAuNy0yLjgtMi4zLTIuOC00LjZ2LTIuMmgyMi45YzguOSwxNi4zLDE5LjIsMzEuMiwzMC44LDQ0Ljl2LTQ0LjloMTJ2NDkuMQoJCQkJCQljMS4xLDAuMiwxLjgsMC4zLDIuMSwwLjJjMS4zLTAuNCwyLjEtMC42LDIuNS0wLjdMNzczLjksNjcxLjd6Ii8+CgkJCQk8L2c+CgkJCTwvZz4KCQk8L2c+Cgk8L2c+CgoKPC9zdmc+Cg==" alt="">
+        <div>
+          <h1>Cronômetro e placar do dojo</h1>
+          <p>Escolha um cronômetro para o treino ou abra um placar de luta.</p>
+        </div>
+      </div>
+      <div class="tiles" style="margin-top:14px">
+        <a class="tile" href="#treino"><small>Treino</small><b>Cronômetro de séries</b><span>Defina o tempo de exercício e das pausas. Inclui modelos para boxe, Muay Thai, Jiu-Jitsu e condicionamento físico.</span></a>
+        <a class="tile" href="#jiujitsu"><small>Luta · Jiu-Jitsu</small><b>Placar de Jiu-Jitsu</b><span>Marque pontos, vantagens, punições e finalizações. O resultado é calculado automaticamente.</span></a>
+        <a class="tile" href="#karate"><small>Luta · Karatê</small><b>Placar de Karatê</b><span>Marque os golpes e as penalidades; o placar acompanha a vantagem (senshu) e calcula o resultado.</span></a>
+      </div>
+      <p class="fine" style="margin-top:14px">Referência: regras da IBJJF e da WKF (2024). Consulte o regulamento da competição, que pode ter diferenças.</p>
+    </section>
+
+    <section class="view" id="v-treino" hidden>
+      <div style="display:grid;gap:14px">
+        <h1>Treino</h1>
+        <div class="chips" id="t-presets"></div>
+        <div class="cfg" id="t-cfg"></div>
+        <div class="card run" id="t-run"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-jiujitsu" hidden></section>
+    <section class="view" id="v-karate" hidden></section>
+    <section class="view" id="v-perfil" hidden>
+      <div class="card dojo-config"><h1>Perfil do dojo</h1><p class="muted" style="margin-top:8px">Altere o nome e a imagem que aparecem no topo e na página inicial.</p>
+        <div class="srow">
+          <div><label class="l" for="dojo-name">Nome exibido no topo</label><input class="nm" id="dojo-name" maxlength="40" autocomplete="organization" placeholder="Nome do dojo"></div>
+          <div><label class="l" for="dojo-image-url">URL da imagem do dojo</label><input class="nm" id="dojo-image-url" type="url" inputmode="url" autocomplete="url" placeholder="https://exemplo.com/logo.png"><label class="l" for="dojo-image-file">Ou escolha uma imagem do dispositivo</label><input id="dojo-image-file" type="file" accept="image/*"><button class="btn" id="dojo-image-reset" type="button" style="margin-top:8px">Restaurar imagem padrão</button></div>
+        </div>
+        <p class="fine">As alterações ficam salvas neste navegador.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('jd:'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('jd:'+k,JSON.stringify(v))}catch(e){}}};
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const fmtS=s=>fmt(s*1000);
+const ink=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(.299*r+.587*g+.114*b)>150?'#111':'#fff'};
+
+const COLORS=[
+ {id:'branco',n:'Branco',h:'#f2f2f2'},{id:'azul',n:'Azul',h:'#1f5fd6'},{id:'preto',n:'Preto',h:'#141414'},
+ {id:'vermelho',n:'Vermelho',h:'#d11f1f'},{id:'verde',n:'Verde',h:'#1c8a4a'},{id:'amarelo',n:'Amarelo',h:'#f2c200'},
+ {id:'laranja',n:'Laranja',h:'#ee6a12'},{id:'roxo',n:'Roxo',h:'#7b3fc4'},{id:'marrom',n:'Marrom',h:'#7a4a25'},{id:'cinza',n:'Cinza',h:'#6b7280'}
+];
+const colorOf=id=>COLORS.find(c=>c.id===id)||COLORS[0];
+
+/* ---------- identidade do dojo ---------- */
+const dojoDefaults={name:'Jiyuken Dojo',image:document.querySelector('.brand img').src};
+const dojoConfig=Object.assign({},dojoDefaults,store.get('dojo',{}));
+function applyDojo(){const name=dojoConfig.name.trim()||dojoDefaults.name,image=dojoConfig.image||dojoDefaults.image;document.title=name+' Placar';document.querySelector('.brand b').textContent=name;const favicon=document.querySelector('#dojo-favicon');if(favicon.getAttribute('href')!==image)favicon.setAttribute('href',image);document.querySelectorAll('#dojo-brand,#dojo-hero,#dojo-avatar').forEach(img=>{if(img.getAttribute('src')!==image)img.src=image;img.alt=name});const nameInput=document.querySelector('#dojo-name'),imageInput=document.querySelector('#dojo-image-url'),imageValue=image.startsWith('data:')?'':image;if(nameInput.value!==dojoConfig.name)nameInput.value=dojoConfig.name;if(imageInput.value!==imageValue)imageInput.value=imageValue}
+applyDojo();
+document.querySelector('#dojo-name').addEventListener('input',e=>{dojoConfig.name=e.target.value;store.set('dojo',dojoConfig);applyDojo()});
+document.querySelector('#dojo-image-url').addEventListener('change',e=>{const url=e.target.value.trim();if(!url)return;dojoConfig.image=url;store.set('dojo',dojoConfig);applyDojo()});
+document.querySelector('#dojo-image-reset').addEventListener('click',()=>{dojoConfig.image=dojoDefaults.image;store.set('dojo',dojoConfig);document.querySelector('#dojo-image-file').value='';applyDojo()});
+document.querySelector('#dojo-image-file').addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{const scale=Math.min(1,512/Math.max(image.width,image.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);dojoConfig.image=canvas.toDataURL('image/webp',.86);store.set('dojo',dojoConfig);applyDojo()};image.src=reader.result};reader.readAsDataURL(file)});
+/* ---------- sound, wake lock, clock ---------- */
+let ac;
+function beep(f,d,v){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f||880;g.gain.value=v||.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(d||.15))}catch(e){}}
+function buzzer(){beep(420,1.1,.35);try{navigator.vibrate&&navigator.vibrate([300,120,300])}catch(e){}}
+let wl=null;
+async function awake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+
+class Clock{
+  constructor(onTick,onEnd){this.rem=0;this.run=false;this.onTick=onTick;this.onEnd=onEnd;this.h=null}
+  set(ms){this.stop();this.rem=ms;this.onTick(ms)}
+  start(){if(this.run||this.rem<=0)return;this.run=true;this.t0=performance.now();this.base=this.rem;this.loop()}
+  loop(){clearTimeout(this.h);if(!this.run)return;this.rem=Math.max(0,this.base-(performance.now()-this.t0));this.onTick(this.rem);if(this.rem<=0){this.run=false;this.onEnd&&this.onEnd();return}this.h=setTimeout(()=>this.loop(),100)}
+  stop(){this.run=false;clearTimeout(this.h)}
+}
+const pausers=[];
+
+/* ---------- router ---------- */
+const views=['home','treino','jiujitsu','karate','perfil'];
+function route(){
+  const h=(location.hash||'#home').slice(1);const v=views.includes(h)?h:'home';
+  pausers.forEach(p=>p());document.body.classList.remove('tela');
+  views.forEach(n=>{$('#v-'+n).hidden=n!==v});
+  document.querySelectorAll('nav a').forEach(a=>{a.dataset.nav===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+document.addEventListener('fullscreenchange',()=>{
+  if(document.fullscreenElement||!document.body.classList.contains('tela'))return;
+  document.body.classList.remove('tela');
+  const view=(location.hash||'#home').slice(1);
+  const button=view==='treino'?$('#t-run [data-act="tela"]'):
+    view==='jiujitsu'||view==='karate'?$('#v-'+view+' [data-act="tela"]'):null;
+  if(button)button.textContent=view==='treino'?'Tela cheia':'Ampliar placar';
+});
+
+/* ================= TREINO ================= */
+(function(){
+  const root=$('#v-treino');
+  const PRE=[
+    {l:'Boxe / Muay Thai · 5 séries de 3 min',d:{prep:10,rounds:5,work:180,rest:60}},
+    {l:'Jiu-Jitsu · 6 séries de 5 min',d:{prep:10,rounds:6,work:300,rest:30}},
+    {l:'Condicionamento · 8 séries de 40 s',d:{prep:10,rounds:8,work:40,rest:20}},
+    {l:'Intervalos curtos · 8 séries de 20 s',d:{prep:10,rounds:8,work:20,rest:10}}
+  ];
+  const FIELDS=[
+    {k:'prep',l:'Preparação',st:5,min:0,max:120,f:fmtS},
+    {k:'rounds',l:'Número de séries',st:1,min:1,max:99,f:n=>n},
+    {k:'work',l:'Duração do exercício',st:15,min:5,max:3600,f:fmtS},
+    {k:'rest',l:'Pausa entre séries',st:5,min:0,max:900,f:fmtS}
+  ];
+  let cfg=Object.assign({prep:10,rounds:5,work:180,rest:60},store.get('treino',{}));
+  let phases=[],idx=0,done=false,last=-1;
+  const clock=new Clock(tick,next);
+  pausers.push(()=>{if(clock.run){clock.stop();draw()}});
+
+  function build(){phases=[];if(cfg.prep>0)phases.push({k:'prep',n:'Prepare-se',s:cfg.prep});
+    for(let i=1;i<=cfg.rounds;i++){phases.push({k:'work',n:'Exercício',s:cfg.work,r:i});if(i<cfg.rounds&&cfg.rest>0)phases.push({k:'rest',n:'Pausa',s:cfg.rest,r:i})}}
+  function reset(){clock.stop();build();idx=0;done=false;last=-1;clock.set(phases[0].s*1000);drawCfg();draw()}
+  function started(){return idx>0||clock.rem<phases[idx].s*1000}
+  function total(t){let s=t/1000;for(let i=idx+1;i<phases.length;i++)s+=phases[i].s;return s*1000}
+  function tick(t){
+    const p=phases[idx];if(!p||done)return;
+    const el=$('#t-time',root);if(!el)return;
+    el.textContent=fmt(t);el.classList.toggle('low',t<=3000&&clock.run);
+    $('#t-bar',root).style.width=(100*(1-t/(p.s*1000)))+'%';
+    $('#t-total',root).textContent=fmt(total(t));
+    const sec=Math.ceil(t/1000);
+    if(sec!==last){last=sec;if(clock.run&&sec>=1&&sec<=3)beep(700,.12)}
+  }
+  function next(){
+    idx++;last=-1;
+    if(idx>=phases.length){done=true;idx=phases.length-1;buzzer();draw();return}
+    clock.set(phases[idx].s*1000);
+    const k=phases[idx].k;beep(k==='work'?1100:k==='rest'?520:800,.5,.3);
+    clock.start();draw();
+  }
+  function drawCfg(){
+    $('#t-presets').innerHTML=PRE.map((p,i)=>`<button class="chip" data-act="pre" data-i="${i}" aria-pressed="${JSON.stringify(p.d)===JSON.stringify({prep:cfg.prep,rounds:cfg.rounds,work:cfg.work,rest:cfg.rest})}">${p.l}</button>`).join('');
+    $('#t-cfg').innerHTML=FIELDS.map(f=>`<div class="step"><span>${f.l}</span><div class="grp"><button class="btn" data-act="step" data-k="${f.k}" data-d="-1" aria-label="Diminuir ${f.l}">−</button><output>${f.f(cfg[f.k])}</output><button class="btn" data-act="step" data-k="${f.k}" data-d="1" aria-label="Aumentar ${f.l}">+</button></div></div>`).join('');
+  }
+  function draw(){
+    const run=$('#t-run');
+    if(done){run.innerHTML=`<div class="phase done"><span>Concluído</span><span>${cfg.rounds} séries</span></div><div class="time">0:00</div><div class="ctrls"><button class="btn primary big" data-act="reset" style="grid-column:1/-1">Novo treino</button></div>`;return}
+    const p=phases[idx];
+    run.innerHTML=`<div class="phase ${p.k}"><span>${p.n}</span><span>${p.k==='prep'?'':'Série '+p.r+' / '+cfg.rounds}</span></div>
+    <div class="time" id="t-time">${fmt(clock.rem)}</div><div class="bar"><i id="t-bar"></i></div>
+    <div class="meta">Tempo total restante <b id="t-total"></b></div>
+    <div class="ctrls"><button class="btn primary big" data-act="toggle">${clock.run?'Pausar':started()?'Retomar':'Iniciar'}</button><button class="btn" data-act="skip">Próxima etapa</button><button class="btn" data-act="reset">Zerar</button><button class="btn" data-act="tela" style="grid-column:1/-1">${document.body.classList.contains('tela')?'Sair da tela cheia':'Tela cheia'}</button></div>`;
+    tick(clock.rem);
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+    if(a==='pre'){Object.assign(cfg,PRE[+b.dataset.i].d);store.set('treino',cfg);reset()}
+    else if(a==='step'){const f=FIELDS.find(x=>x.k===b.dataset.k);cfg[f.k]=Math.min(f.max,Math.max(f.min,cfg[f.k]+f.st*(+b.dataset.d)));store.set('treino',cfg);reset()}
+    else if(a==='toggle'){if(clock.run){clock.stop()}else{awake();beep(800,.1);clock.start()}draw()}
+    else if(a==='skip'){if(!done)next()}
+    else if(a==='tela'){const on=document.body.classList.toggle('tela');try{if(on)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});else document.fullscreenElement&&document.exitFullscreen()}catch(e){}window.scrollTo(0,0);draw()}
+    else if(a==='reset'){reset()}
+  });
+  reset();
+})();
+
+/* ================= PLACAR DE LUTA (JIU-JITSU e KARATÊ) ================= */
+function Board(o){
+  const root=$(o.root);
+  root.innerHTML=`<div style="display:grid;gap:14px"><h1>${o.title}</h1><div id="${o.key}-setup"></div><div id="${o.key}-board"></div></div>`;
+  const cfg=Object.assign({},o.defaults,store.get(o.key,{}));
+  let ev=[],armed=false,armT=null,so=innerWidth>=860;
+  root.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.setup'))so=e.target.open},true);
+  const clock=new Clock(t=>{const el=root.querySelector('.time');if(el){el.textContent=fmt(t);el.classList.toggle('low',t<=10000&&t>0)}},()=>{buzzer();add({t:'end'})});
+  pausers.push(()=>{if(clock.run){clock.stop();render()}});
+  const nm=f=>cfg.names[f]||('Lutador '+(f+1));
+  const fc=f=>{const c=colorOf(cfg.colors[f]);return{h:c.h,i:ink(c.h),n:c.n}};
+  const at=e=>{e.at=fmt(clock.rem);return e};
+
+  function setup(){
+    const sp=(s)=>`<button class="chip" data-act="preset" data-s="${s.s}" aria-pressed="${cfg.dur===s.s}">${s.l}</button>`;
+    $('#'+o.key+'-setup').innerHTML=`<details class="card setup" ${so?'open':''}><summary>Configurar luta</summary>
+      <div class="srow">${[0,1].map(f=>`<div><label class="l" for="${o.key}-n${f}">Nome do lutador ${f+1}</label>
+        <input id="${o.key}-n${f}" class="nm" data-f="${f}" value="${esc(cfg.names[f])}" maxlength="24" autocomplete="off">
+        <div class="sws" role="group" aria-label="Cor do lutador ${f+1}">${COLORS.map(c=>`<button class="sw" data-act="color" data-f="${f}" data-c="${c.id}" aria-pressed="${cfg.colors[f]===c.id}" title="${c.n}" style="--c:${c.h}"><span class="vh">${c.n}</span></button>`).join('')}</div></div>`).join('')}</div>
+      <div class="tmrow" style="margin-top:16px"><label class="l" style="margin:0">Tempo de luta</label>
+        <div class="chips">${o.presets.map(sp).join('')}</div>
+        <div class="step"><span>Ajuste fino</span><div class="grp"><button class="btn" data-act="dur" data-d="-30" aria-label="Menos 30 segundos">−</button><output>${fmtS(cfg.dur)}</output><button class="btn" data-act="dur" data-d="30" aria-label="Mais 30 segundos">+</button></div></div></div>
+      <details class="rules"><summary>Pontuação e regras</summary><ul>${o.rules.map(r=>`<li>${r}</li>`).join('')}</ul></details></details>`;
+  }
+  function render(){
+    const st=o.derive(ev),out=o.outcome(st,ev);
+    if(out&&clock.run)clock.stop();
+    const started=clock.rem<cfg.dur*1000;
+    let res='';
+    if(out){const w=out.w>=0?fc(out.w):null;
+      res=`<div class="result" ${w?`style="--fc:${w.h};--ft:${w.i}"`:''}><small>${out.w>=0?'Vencedor':'Resultado'}</small><b>${out.w>=0?esc(nm(out.w)):'Sem vencedor'}</b><small>${esc(out.how)}</small></div>`}
+    root.querySelector('#'+o.key+'-board').innerHTML=`<div class="board">
+      <div class="clockbox"><div class="time" role="timer">${fmt(clock.rem)}</div>
+        <button class="btn primary big" data-act="toggle" ${out||clock.rem<=0?'disabled':''}>${clock.run?'Pausar':started?'Retomar':'Iniciar'}</button>
+        ${res}
+        <div class="cbtns2"><button class="btn" data-act="undo" ${ev.length?'':'disabled'}>Desfazer</button><button class="btn" data-act="end" ${out?'disabled':''}>Encerrar</button><button class="btn ${armed?'armed':''}" data-act="reset">${armed?'Confirmar?':'Zerar'}</button></div>
+        <button class="btn" data-act="tela">${document.body.classList.contains('tela')?'Sair da tela ampliada':'Ampliar placar'}</button></div>
+      ${[0,1].map(f=>{const c=fc(f);return`<section class="fighter ${f?'fb':'fa'}" style="--fc:${c.h};--ft:${c.i}" aria-label="${esc(nm(f))}">${o.panel(f,st,esc(nm(f)),!!out)}</section>`}).join('')}
+    </div>
+    <section class="log"><h2>Registro</h2>${ev.length?`<ol>${ev.map((e,i)=>({e,i})).reverse().map(({e,i})=>`<li>${e.f>=0&&e.t!=='end'?`<i class="dot" style="--c:${fc(e.f).h}"></i>`:''}<time>${e.at}</time><span>${e.f>=0&&e.t!=='end'?`<b>${esc(nm(e.f))}</b> · `:''}${esc(o.desc(e))}</span><button class="btn x" data-act="del" data-i="${i}" aria-label="Remover evento">✕</button></li>`).join('')}</ol>`:'<p class="muted">As marcações feitas durante a luta aparecerão aqui.</p>'}</section>`;
+    const el=root.querySelector('.time');if(el)el.classList.toggle('low',clock.rem<=10000&&clock.rem>0);
+  }
+  function add(e){e.at=e.at||fmt(clock.rem);if(e.f===undefined)e.f=-1;ev.push(e);render()}
+  function reset(){clock.set(cfg.dur*1000);ev=[];armed=false;render()}
+  function save(){store.set(o.key,cfg)}
+
+  root.addEventListener('input',e=>{const i=e.target.closest('input.nm');if(!i)return;cfg.names[+i.dataset.f]=i.value;save();render()});
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,f=+b.dataset.f;
+    if(a==='color'){cfg.colors[f]=b.dataset.c;save();setup();render()}
+    else if(a==='preset'){cfg.dur=+b.dataset.s;save();setup();reset()}
+    else if(a==='dur'){cfg.dur=Math.min(3600,Math.max(30,cfg.dur+ +b.dataset.d));save();setup();clock.set(cfg.dur*1000);render()}
+    else if(a==='toggle'){if(clock.run)clock.stop();else{awake();beep(800,.1);clock.start()}render()}
+    else if(a==='tela'){const on=document.body.classList.toggle('tela');try{if(on)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});else document.fullscreenElement&&document.exitFullscreen()}catch(e){}window.scrollTo(0,0);render()}
+    else if(a==='undo'){ev.pop();render()}
+    else if(a==='del'){ev.splice(+b.dataset.i,1);render()}
+    else if(a==='end'){clock.stop();add({t:'end'})}
+    else if(a==='reset'){if(armed||!ev.length&&clock.rem===cfg.dur*1000){reset()}else{armed=true;clearTimeout(armT);armT=setTimeout(()=>{armed=false;render()},3000);render()}}
+    else{const x=o.action(a,f,o.derive(ev));if(x)add(x)}
+  });
+  setup();clock.set(cfg.dur*1000);render();
+}
+
+/* ---- Jiu-Jitsu (IBJJF) ---- */
+Board({
+  key:'bjj',root:'#v-jiujitsu',title:'Jiu-Jitsu',
+  defaults:{names:['Atleta 1','Atleta 2'],colors:['branco','azul'],dur:300},
+  presets:[{l:'Faixa branca · 5 min',s:300},{l:'Faixa azul · 6 min',s:360},{l:'Faixa roxa · 7 min',s:420},{l:'Faixa marrom · 8 min',s:480},{l:'Faixa preta · 10 min',s:600}],
+  rules:['Pontuação: 2 pontos por queda, raspagem ou joelho na barriga; 3 por passagem de guarda; 4 por montada ou pegada de costas.',
+    'Vantagens são registradas à parte e decidem a luta se os atletas empatarem em pontos.',
+    'Punições: a 1ª é uma advertência; a 2ª dá uma vantagem ao adversário; a 3ª dá 2 pontos ao adversário; a 4ª desclassifica. O placar aplica esses efeitos automaticamente.',
+    'Se houver empate em pontos: vence quem tiver mais vantagens. Persistindo o empate, vence quem tiver menos punições; se ainda empatar, decide o árbitro.',
+    'Finalização encerra a luta com vitória imediata.',
+    'Referência: regras da IBJJF. Os tempos por faixa consideram atletas adultos; confira o regulamento da competição.'],
+  derive(ev){const p=[0,0],a=[0,0],n=[0,0];
+    ev.forEach(e=>{if(e.t==='pts')p[e.f]+=e.v;if(e.t==='adv')a[e.f]++;if(e.t==='pen')n[e.f]++});
+    const P=p.slice(),A=a.slice();
+    for(const f of[0,1]){const q=1-f;if(n[q]>=2)A[f]++;if(n[q]>=3)P[f]+=2}
+    return{p:P,a:A,n}},
+  outcome(s,ev){
+    const sub=ev.find(e=>e.t==='sub');if(sub)return{w:sub.f,how:'Finalização'};
+    for(const f of[0,1])if(s.n[f]>=4)return{w:1-f,how:'Desqualificação (4ª punição)'};
+    if(!ev.some(e=>e.t==='end'))return null;
+    if(s.p[0]!==s.p[1])return{w:s.p[0]>s.p[1]?0:1,how:'Por pontos'};
+    if(s.a[0]!==s.a[1])return{w:s.a[0]>s.a[1]?0:1,how:'Por vantagens'};
+    if(s.n[0]!==s.n[1])return{w:s.n[0]<s.n[1]?0:1,how:'Por menos punições'};
+    return{w:-1,how:'Empate: decisão do árbitro'}},
+  action(a,f){
+    if(a==='p2')return{t:'pts',f,v:2,l:'queda / raspagem / joelho na barriga'};
+    if(a==='p3')return{t:'pts',f,v:3,l:'passagem de guarda'};
+    if(a==='p4')return{t:'pts',f,v:4,l:'montada / costas'};
+    if(a==='adv')return{t:'adv',f};
+    if(a==='pen')return{t:'pen',f};
+    if(a==='sub')return{t:'sub',f};
+    return null},
+  desc(e){return e.t==='pts'?`+${e.v} pontos (${e.l})`:e.t==='adv'?'Vantagem':e.t==='pen'?'Punição':e.t==='sub'?'Finalização':'Fim da luta'},
+  panel(f,s,name,done){
+    const d=done?'disabled':'';const n=s.n[f];
+    const cons=['Sem punições','Advertência','Adversário ganha 1 vantagem','Adversário ganha 2 pontos','Desclassificado'][n];
+    return`<h2>${name}</h2><div class="score" aria-label="${s.p[f]} pontos">${s.p[f]}</div>
+      <div class="tags"><span class="tag">Vantagens<b>${s.a[f]}</b></span><span class="tag ${n?'on':''}">Punições<b>${n}</b></span></div>
+      <div class="fg c3"><button class="fbtn" data-act="p2" data-f="${f}" ${d}><em>+2</em><small>queda · raspagem · joelho</small></button>
+        <button class="fbtn" data-act="p3" data-f="${f}" ${d}><em>+3</em><small>passagem de guarda</small></button>
+        <button class="fbtn" data-act="p4" data-f="${f}" ${d}><em>+4</em><small>montada · costas</small></button></div>
+      <div class="fg c2"><button class="fbtn" data-act="adv" data-f="${f}" ${d}><em>+V</em><small>vantagem</small></button>
+        <button class="fbtn" data-act="pen" data-f="${f}" ${d||n>=4?'disabled':''}><em>+P</em><small>punição</small></button></div>
+      <div class="fg"><button class="fbtn" data-act="sub" data-f="${f}" ${d}><small style="font-size:15px;opacity:1">Finalização</small></button></div>
+      <p class="hint">${cons}</p>`}
+});
+
+/* ---- Karatê (WKF) ---- */
+Board({
+  key:'kar',root:'#v-karate',title:'Karatê',
+  defaults:{names:['Aka','Ao'],colors:['vermelho','azul'],dur:180},
+  presets:[{l:'1:30 · até 14 anos',s:90},{l:'2:00 · cadete / júnior',s:120},{l:'3:00 · adulto / sub-21',s:180}],
+  rules:['Pontuação: Yuko vale 1 ponto (soco ou golpe válido); Waza-ari vale 2 (chute no corpo); Ippon vale 3 (chute na cabeça ou golpe em adversário caído).',
+    'Senshu é a vantagem de quem pontua primeiro. Ela é perdida se o adversário marcar. Use o botão para atribuir ou retirar a vantagem.',
+    'Penalidades: Chui (leve), Hansoku-chui (grave) e Hansoku (desclassificação). Hansoku encerra a luta com vitória do adversário.',
+    'Uma vantagem de 8 pontos encerra a luta.',
+    'Se houver empate em pontos, valem nesta ordem: Senshu, mais Ippon e mais Waza-ari. Persistindo o empate, os árbitros decidem (Hantei).',
+    'Referência: regras de kumite da WKF (2024). Confira o regulamento da competição.'],
+  derive(ev){
+    const S=[0,1].map(()=>({p:0,y:0,w:0,i:0,c:0,h:0,x:0}));let first=-1,ov=null;
+    ev.forEach(e=>{
+      if(e.t==='pts'){const s=S[e.f];s.p+=e.v;if(e.v===1)s.y++;if(e.v===2)s.w++;if(e.v===3)s.i++;if(first<0)first=e.f}
+      if(e.t==='pen'){const s=S[e.f];if(e.k==='c')s.c++;if(e.k==='h')s.h++;if(e.k==='x')s.x++}
+      if(e.t==='senshu')ov=e.f});
+    return{S,sen:ov!==null?ov:first}},
+  outcome(s,ev){
+    for(const f of[0,1])if(s.S[f].x)return{w:1-f,how:'Hansoku (desqualificação)'};
+    const d=s.S[0].p-s.S[1].p;
+    if(Math.abs(d)>=8)return{w:d>0?0:1,how:'Diferença de 8 pontos'};
+    if(!ev.some(e=>e.t==='end'))return null;
+    if(d)return{w:d>0?0:1,how:'Por pontos'};
+    if(s.sen>=0)return{w:s.sen,how:'Pela vantagem (senshu)'};
+    const di=s.S[0].i-s.S[1].i;if(di)return{w:di>0?0:1,how:'Por mais ippon'};
+    const dw=s.S[0].w-s.S[1].w;if(dw)return{w:dw>0?0:1,how:'Por mais waza-ari'};
+    return{w:-1,how:'Empate: hantei (decisão dos árbitros)'}},
+  action(a,f,st){
+    if(a==='y')return{t:'pts',f,v:1,l:'Yuko'};
+    if(a==='w')return{t:'pts',f,v:2,l:'Waza-ari'};
+    if(a==='i')return{t:'pts',f,v:3,l:'Ippon'};
+    if(a==='sen')return{t:'senshu',f:st.sen===f?-2:f};
+    if(a==='c')return{t:'pen',f,k:'c'};
+    if(a==='h')return{t:'pen',f,k:'h'};
+    if(a==='x')return{t:'pen',f,k:'x'};
+    return null},
+  desc(e){
+    if(e.t==='pts')return`${e.l} (+${e.v})`;
+    if(e.t==='senshu')return e.f===-2?'Vantagem (Senshu) retirada':'Vantagem (Senshu)';
+    if(e.t==='pen')return{c:'Penalidade leve (Chui)',h:'Penalidade grave (Hansoku-chui)',x:'Desclassificação (Hansoku)'}[e.k];
+    return'Fim da luta'},
+  panel(f,s,name,done){
+    const d=done?'disabled':'';const x=s.S[f];
+    const dots='●'.repeat(Math.min(3,x.c))+'○'.repeat(Math.max(0,3-x.c));
+    return`<h2>${name}</h2><div class="score" aria-label="${x.p} pontos">${x.p}</div>
+      <div class="tags"><span class="tag ${s.sen===f?'on':''}">Senshu</span><span class="tag ${x.c?'on':''}">Penalidades leves <b style="letter-spacing:.1em">${dots}</b></span><span class="tag ${x.h?'on':''}">Penalidade grave<b>${x.h}</b></span></div>
+      <div class="fg c3"><button class="fbtn" data-act="y" data-f="${f}" ${d}><em>+1</em><small>Yuko · soco ou golpe válido</small></button>
+        <button class="fbtn" data-act="w" data-f="${f}" ${d}><em>+2</em><small>Waza-ari · chute no corpo</small></button>
+        <button class="fbtn" data-act="i" data-f="${f}" ${d}><em>+3</em><small>Ippon · chute na cabeça ou golpe no chão</small></button></div>
+      <div class="fg"><button class="fbtn" data-act="sen" data-f="${f}" aria-pressed="${s.sen===f}" ${d}><small style="font-size:15px;opacity:1">Vantagem (Senshu)</small></button></div>
+      <div class="fg c3"><button class="fbtn" data-act="c" data-f="${f}" ${d||x.c>=3?'disabled':''}><small style="font-size:14px;opacity:1">Penalidade leve</small></button>
+        <button class="fbtn" data-act="h" data-f="${f}" ${d}><small style="font-size:14px;opacity:1">Penalidade grave</small></button>
+        <button class="fbtn" data-act="x" data-f="${f}" ${d}><small style="font-size:14px;opacity:1">Desclassificação</small></button></div>
+      <p class="hint">${x.x?'Desclassificado':x.h?'Penalidade grave aplicada':x.c?x.c+' penalidade(s) leve(s)':'Sem penalidades'}</p>`}
+});
+
+/* containers for setup + board (created after Board() reads them) */
+route();
+})();
+</script>
+</body>
+</html>
