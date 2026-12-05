@@ -57,6 +57,8 @@ p{margin:0}
 .btn.primary:hover{filter:brightness(1.12)}
 .btn.big{min-height:60px;font:600 22px var(--display);letter-spacing:.06em;text-transform:uppercase}
 .btn.armed{background:var(--warn);border-color:var(--warn);color:#111}
+.download-link{display:inline-flex;align-items:center;margin-top:12px;text-decoration:none}
+.offline-download{margin-top:14px}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
 
@@ -257,6 +259,12 @@ body.tela .result b{font-size:clamp(30px,6vh,72px)}
           <div><label class="l" for="dojo-image-url">URL da imagem do dojo</label><input class="nm" id="dojo-image-url" type="url" inputmode="url" autocomplete="url" placeholder="https://exemplo.com/logo.png"><label class="l" for="dojo-image-file">Ou escolha uma imagem do dispositivo</label><input id="dojo-image-file" type="file" accept="image/*"><button class="btn" id="dojo-image-reset" type="button" style="margin-top:8px">Restaurar imagem padrão</button></div>
         </div>
         <p class="fine">As alterações ficam salvas neste navegador.</p>
+      </div>
+      <div class="card offline-download">
+        <h2>Usar sem internet</h2>
+        <p class="muted" style="margin-top:8px">Baixe uma cópia do placar para abrir no dispositivo quando estiver sem conexão.</p>
+        <a class="btn primary download-link" href="./index.html" download="dojo-offline.html">Baixar HTML</a>
+        <p class="fine" style="margin-top:10px">O nome e a imagem salvos no Perfil do site não acompanham o arquivo. Configure-os novamente na cópia baixada.</p>
       </div>
     </section>
   </main>
